@@ -13,7 +13,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
 .sc{flex:none;width:38px;display:flex;justify-content:center;margin-top:1px}.sw{width:14px;height:14px;display:block}.sw.t{width:auto;height:auto;font-style:normal;font-size:10px;font-weight:600;line-height:14px}
 #bot{position:fixed;left:0;right:0;bottom:0;padding:18px 12px calc(env(safe-area-inset-bottom,0px) + 8px);background:linear-gradient(transparent,var(--bg) 22%)}
 #chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px}
-#chips button,#tg,#gb{flex:none;background:#0d3a33;color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:5px 11px;font:inherit;font-size:12px}
+#chips button,#tg,#gb,#pb{flex:none;background:#0d3a33;color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:5px 11px;font:inherit;font-size:12px}
 #chips button.on{background:var(--acc);color:#1b1a08;border-color:var(--acc)}
 #row{display:flex;gap:10px;align-items:center}#zs{flex:1;accent-color:var(--acc)}
 #p{display:none;grid-template-columns:1fr 1fr;gap:6px 14px;margin-top:8px;max-height:38vh;overflow:auto}
@@ -23,11 +23,14 @@ canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
 #ms{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:4px 14px}
 .m{font-size:11px;color:var(--dim)}.m i{display:block;height:5px;border-radius:3px;background:var(--acc);width:0;margin-top:2px}
 button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#bc{font-size:11px;color:#6f9a8c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:15px}#bc span{pointer-events:auto;cursor:pointer}#bc span:hover{color:var(--acc)}
+#tabs{display:flex;gap:2px;overflow-x:auto;margin-bottom:5px;border-bottom:1px solid var(--line)}#tabs button{flex:none;background:none;border:0;border-bottom:2px solid transparent;color:var(--dim);font:inherit;font-size:12px;padding:5px 10px;margin-bottom:-1px}#tabs button.on{color:var(--acc);border-bottom-color:var(--acc)}
+#gb.on,#tg.on,#pb.on{background:var(--acc);color:#1b1a08;border-color:var(--acc)}
 </style></head><body>
 <canvas id="c"></canvas>
-<div id="top"><div id="lv"></div><div id="cap"></div><div id="tip">Ziehen: bewegen · Pinch oder Mausrad: zoomen · Chips: direkt zum Element</div></div>
-<div id="bot"><div id="chips"></div>
-<div id="row"><input id="zs" type="range" min="0" max="1" step="0.0005" value="0" aria-label="Zoom"><button id="gb">Glossar</button><button id="tg">Regler</button></div>
+<div id="top"><div id="bc"></div><div id="lv"></div><div id="cap"></div><div id="tip">Ziehen: bewegen · Pinch oder Mausrad: zoomen · Reiter und Chips: direkt zum Element</div></div>
+<div id="bot"><div id="tabs"></div><div id="chips"></div>
+<div id="row"><input id="zs" type="range" min="0" max="1" step="0.0005" value="0" aria-label="Zoom"><button id="pb" aria-pressed="false">Pause</button><button id="gb">Glossar</button><button id="tg">Regler</button></div>
 <div id="gl"></div>
 <div id="p">
 <div id="hint"></div>
@@ -45,7 +48,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
 const $=i=>document.getElementById(i),cv=$('c'),x=cv.getContext('2d'),R=4,TAU=6.2832;
 const S={light:70,lam:600,white:true,water:1,nadp:1,cyc:false,dcmu:false,unc:false};
 const M={H:0,jl:0,jc:0,atp:0};
-const LV=[['Chloroplast','Zwei Hüllmembranen umschließen das Stroma. Darin liegen Grana, Stapel aus Thylakoiden. Zoome auf ein Granum.'],
+const LV=[['Chloroplast','Zwei Hüllmembranen umschließen das Stroma. Darin liegen Grana, Stapel aus Thylakoiden. Zoome auf ein Granum oder auf die Hülle am Rand.'],
 ['Granum','Flache Säckchen (Thylakoide) mit Lumen innen und Stroma außen. Zoome auf die Membran einer Scheibe.'],
 ['Thylakoidmembran','Lipiddoppelschicht mit PS II, Plastochinon-Pool, Cyt b₆f, PS I, FNR (NADP⁺-Reduktase) und ATP-Synthase. Elektronen (gelb) fließen von H₂O zu NADP⁺, Protonen (rot) bauen den Gradienten auf.'],
 ['Membranproteine','Alle Komplexe in herangezoomter Form: PS II mit LHC II, Cyt b₆f, PS I mit LHC I, ATP-Synthase und FNR (NADP⁺-Reduktase). Zoome auf einen Komplex.'],
@@ -64,8 +67,8 @@ const col=()=>S.white?'#fff':`hsl(${270-(S.lam-400)/300*270},95%,62%)`;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 // UI
 const chips=$('chips');
-$('tg').onclick=()=>{$('gl').classList.remove('o');$('p').classList.toggle('o')};
-$('gb').onclick=()=>{$('p').classList.remove('o');$('gl').classList.toggle('o');renderGL()};
+$('tg').onclick=()=>{$('gl').classList.remove('o');$('gb').classList.remove('on');$('tg').classList.toggle('on',$('p').classList.toggle('o'))};
+$('gb').onclick=()=>{$('p').classList.remove('o');$('tg').classList.remove('on');$('gb').classList.toggle('on',$('gl').classList.toggle('o'));renderGL()};
 function rib(X,Y,s,r){x.save();x.translate(X,Y);x.rotate(r||0);x.beginPath();x.ellipse(0,0,5*s,4*s,0,0,TAU);x.fillStyle='#e9dcae';x.fill();x.beginPath();x.ellipse(-.5*s,-4*s,3.6*s,2.4*s,0,0,TAU);x.fillStyle='#c4ad6c';x.fill();x.restore()}
 const GL=[['Licht und Teilchen',[
 ['#ffffff','l','Photon (hν)','Zickzack-Linie in der gewählten Lichtfarbe. Wird vom Chlorophyll absorbiert und regt Elektronen an.'],
@@ -222,8 +225,8 @@ function sim(dt){
 const lum=a=>`rgba(150,100,25,${.2+.5*M.H*(a||1)})`;
 const TW=159;
 function L0(){const t=lt;
- x.beginPath();x.ellipse(0,0,235,150,0,0,TAU);x.fillStyle='#14414d';x.fill();x.strokeStyle='#7fd08a';x.lineWidth=6/cu;x.stroke();
- x.beginPath();x.ellipse(0,0,224,139,0,0,TAU);x.strokeStyle='#5fae7c';x.lineWidth=3/cu;x.stroke();
+ x.beginPath();x.ellipse(0,0,235,150,0,0,TAU);x.fillStyle='#14414d';x.fill();const eb=clamp((cu-4)/4,0,1),ea=x.globalAlpha;x.globalAlpha=ea*(1-eb);x.strokeStyle='#7fd08a';x.lineWidth=6/cu;x.stroke();
+ x.beginPath();x.ellipse(0,0,224,139,0,0,TAU);x.strokeStyle='#5fae7c';x.lineWidth=3/cu;x.stroke();x.globalAlpha=ea;envDraw(eb,clamp((cu-6)/3,0,1));
  const G=GR;
  const LM=G.map((a,i)=>{const b=G[(i+1)%G.length],dx=b[0]-a[0],dy=b[1]-a[1],ka=dy>10?4:dy<-10?1:3,kb=dy>10?1:dy<-10?4:3,sa=Math.abs(dx)>=50?Math.sign(dx):1,sb=Math.abs(dx)>=50?-sa:1;
   return[a[0]+sa*30.2,a[1]+(-130+ka*46)*.19+2.85,b[0]+sb*30.2,b[1]+(-130+kb*46)*.19+2.85,sa,sb,a,b]});
@@ -232,10 +235,10 @@ function L0(){const t=lt;
  G.forEach(a=>{for(let k=0;k<6;k++)rr(a[0]-30.2,a[1]+(-130+k*46)*.19,60.4,5.7,2.85,lum(),'#9be28a',.76*cu)});
  LM.forEach(l=>[l[6],l[7]].forEach(g=>{x.save();x.beginPath();x.rect(g[0]-36,g[1]-32,72,64);x.clip();lm(l);x.restore()}));
  x.beginPath();x.ellipse(165,-12,26,16,.3,0,TAU);x.fillStyle='#d9e3d0';x.fill();tx('Stärke',165,-34,'#8fb3a6',11);
- RB.forEach(b=>rib(b[0]+Math.sin(lt*.6+b[2]*2)*2,b[1]+Math.cos(lt*.5+b[2])*2,1,b[2]));tx('Ribosomen',85,108,'#e9dcae',11);
+ RB.forEach(b=>rib(b[0]+Math.sin(lt*.6+b[2]*2)*2,b[1]+Math.cos(lt*.5+b[2])*2,1,b[2]));tx('Ribosomen',120,122,'#e9dcae',11);
  tx('Hülle (2 Membranen)',0,-168,'#9be28a',12);tx('Stroma',-175,70,'#8fb3a6',12);tx('Granum',-150,-64,'#e6f2e8',12);tx('Stromalamelle',-15,92,'#8fb3a6',11);
  for(let k=0;k<6;k++){const yy=((t*70*S.light/100+k*58)%340)-170;photon(-200+k*80,yy-30,16,.7)}
- x.globalAlpha=Math.min(1,M.jl*2);tx('O₂ ↑',255,-40,'#e6f2e8',13);}
+ cgasDraw();x.globalAlpha=Math.min(1,M.jl*2);tx('O₂ ↑',255,-40,'#e6f2e8',13)}
 function L1bd(){BG=Math.max(BG,Math.min(1,x.globalAlpha*3))}
 function L1(){
  for(let k=0;k<6;k++)rr(-TW,-130+k*46,2*TW,30,15,lum(),'#9be28a',4);
@@ -432,14 +435,14 @@ function LSec(){
  rr(-240,-150,480,300,0,'#0b2624');
  rr(-240,-141,390,5,2,'#d9c27a');tx('Kutikula',160,-134,'#d9c27a',9,'left');
  for(let i=0;i<6;i++)rr(-238+i*65,-134,61,24,5,'#6fa57a44','#9be28a',1.2);tx('Epidermis',160,-118,'#9be28a',9,'left');
- for(let i=0;i<8;i++){const X=-240+i*49;rr(X,-104,44,92,12,'#3f8f4a33','#7fd08a',1.2);for(let k=0;k<4;k++)el(X+(k%2?30:14),-90+k*21,7,4.5,0,'#2f9a4a')}
+ for(let i=0;i<8;i++){const X=-240+i*49,nl=NL;NL=1;tc(X+22,-58,.22,LCell);NL=nl}
  tx('Palisaden-',160,-62,'#9be28a',9,'left');tx('gewebe',160,-51,'#9be28a',9,'left');
- x.save();x.beginPath();x.rect(-240,-150,387,300);x.clip();for(let r=0;r<3;r++)for(let i=0;i<8;i++){const X=-215+i*52+(r%2?26:0),Y=16+r*34;if(r==2&&X>60&&X<140||nv(X,Y))continue;el(X,Y,24,16,0,'#3f8f4a22','#7fd08a',1.2);el(X-6,Y-3,6,4,0,'#2f9a4a');el(X+8,Y+3,6,4,0,'#2f9a4a')}el(-192,50,24,16,0,'#3f8f4a22','#7fd08a',1.2);el(-198,47,6,4,0,'#2f9a4a');el(-184,53,6,4,0,'#2f9a4a');x.restore();
+ x.save();x.beginPath();x.rect(-240,-150,387,300);x.clip();for(let r=0;r<3;r++)for(let i=0;i<8;i++){const X=-215+i*52+(r%2?26:0),Y=16+r*34;if(r==2&&X>60&&X<140||nv(X,Y))continue;{const nl=NL;NL=1;tc(X,Y,.16,LCellS);NL=nl}}{const nl=NL;NL=1;tc(-192,50,.16,LCellS);NL=nl}x.restore();
  tx('Schwamm-',160,14,'#9be28a',9,'left');tx('gewebe',160,25,'#9be28a',9,'left');tx('Luftraum',100,62,'#8fb3a6',9);
  el(-130,34,38,33,0,'#14414d','#d9e3d0',2);ci(-143,24,9,'#5fb0e0','#fff',1);ci(-120,22,9,'#5fb0e0','#fff',1);ci(-128,44,10,'#f0b060','#fff',1);tx('Leitbündel',-130,82,'#e6f2e8',10);
  for(let i=0;i<5;i++)rr(-238+i*56,100,52,12,4,'#6fa57a44','#9be28a',1.2);rr(42,100,46,12,4,'#6fa57a44','#9be28a',1.2);rr(112,100,34,12,4,'#6fa57a44','#9be28a',1.2);
  rr(-240,112.6,328,2,1,'#d9c27a');rr(112,112.6,35,2,1,'#d9c27a');el(92.8,106,6.8,8,0,'#4aa65a','#cfeec0',1.2);el(107.2,106,6.8,8,0,'#4aa65a','#cfeec0',1.2);
- tx('Stoma',100,132,'#e6f2e8',10);tx('Epidermis',160,106,'#9be28a',9,'left');tx('Kutikula',160,120,'#d9c27a',9,'left');
+ tc(0,0,1/3,()=>gasDraw(6));ci(-232,138,3,'#9fe6ff');tx('CO₂',-225,141,'#9fe6ff',9,'left');ci(-196,138,3,'#e6f2e8');tx('O₂',-189,141,'#e6f2e8',9,'left');tx('Stoma',100,132,'#e6f2e8',10);tx('Epidermis',160,106,'#9be28a',9,'left');tx('Kutikula',160,120,'#d9c27a',9,'left');
  for(let k=0;k<4;k++)photon(-190+k*75,((lt*80*S.light/100+k*40)%55)-200,16,.7)}
 function LLhc(){rr(-65,-130,130,260,34,'#3f8f4a','#9be28a',6);
  [-70,0,70].forEach((y,i)=>{el(-24,y,16,34,0,'#2d7a4a','#9be28a',3);el(24,y,16,34,0,'#2d7a4a','#9be28a',3);ci(0,y,11,'#7fd08a','#e6f2e8',2);ci(-24,y-14,7,'#e0873c','#ffc78f',1.5);ci(24,y+14,7,'#e0873c','#ffc78f',1.5)});
@@ -448,14 +451,14 @@ function LCell(){
  rr(-100,-210,200,420,40,'#2f7a4a33','#c9e8a0',5);rr(-93,-203,186,406,34,'#1f5a4a66','#e6f2e8',1.5);
  rr(-30,-150,60,300,28,'#2a6f8f99','#9fe6ff',2);tx('Vakuole',0,0,'#cfeaff',11);
  el(0,186,22,17,0,'#8a6fd2','#c6b5ff',2);ci(0,186,7,'#c6b5ff');tx('Zellkern',30,190,'#c6b5ff',10,'left');
- el(-4,-184,22,9,.2,'#e0873c','#ffc78f',1.5);tx('Mitochondrium',30,-182,'#ffc78f',9,'left');
+ el(-4,-184,22,11,0,'#e0873c','#ffc78f',1.5);tx('Mitochondrium',30,-182,'#ffc78f',9,'left');
  [[-62,-150],[-62,-60],[-62,30],[-62,120],[62,-105],[62,-15],[62,75],[62,150]].forEach(p=>chlH(p[0],p[1],31,21));
  tx('Zellwand',0,-217,'#c9e8a0',10);tx('Chloroplasten',-62,-176,'#9be28a',9)}
 function chlH(X,Y,a,b){el(X,Y,a,b,0,'#2f7a4a','#7fd08a',1.5);for(let k=-1;k<2;k++)rr(X+k*a*.45-a*.11,Y-b*.38,a*.22,b*.76,1.5,'#4aa65a')}
 function LCellS(){el(0,0,150,100,0,'#2f7a4a33','#c9e8a0',5);el(0,0,141,91,0,'#1f5a4a66','#e6f2e8',1.5);
  el(0,0,112,62,0,'#2a6f8f99','#9fe6ff',2);tx('Vakuole',62,-32,'#cfeaff',11);
  el(-100,35,24,18,0,'#8a6fd2','#c6b5ff',2);ci(-100,35,7,'#c6b5ff');tx('Zellkern',-72,62,'#c6b5ff',10,'left');
- el(-92,-46,13,8,0,'#e0873c','#ffc78f',1.5);tx('Mitochondrium',-92,-33,'#ffc78f',8);
+ el(-92,-46,13,6.5,0,'#e0873c','#ffc78f',1.5);tx('Mitochondrium',-92,-33,'#ffc78f',8);
  chlH(-37.5,-18.75,37.5,25);chlH(50,18.75,37.5,25);
  tx('Zellwand',0,-108,'#c9e8a0',11);tx('Chloroplasten',-37.5,-50,'#9be28a',9)}
 function LSto(){const g=3+15*Math.min(1,ph*1.3),cx=34+g/2;
@@ -488,27 +491,34 @@ function LFnr(){
 const tc=(X,Y,q,fn)=>{x.save();x.translate(X,Y);x.scale(q,q);cu*=q;fn();cu/=q;x.restore()};
 const gasR=cx=>{const c=Math.max(-230,Math.min(450,cx)),a=-645+156*Math.round((c+645)/156),b=-567+156*Math.round((c+567)/156);return[[300,262],[300,201],[a,201],[a,99],[b,99],[b,-18],[cx,-18],[cx,-34]]};
 let gT=null;
-function gasT(){if(gT)return gT;gT=[];const sp=[[-576,150]];
+function gasT(){if(gT)return gT;gT=[];let sd=7;const rn=()=>(sd=(sd*16807)%2147483647)/2147483647,
+ leg=(P,Q,n,a)=>{const r=[];for(let k=1;k<=n;k++){const u=k/n,w=Math.sin(u*Math.PI);r.push([P[0]+(Q[0]-P[0])*u+(rn()-.5)*a*w,P[1]+(Q[1]-P[1])*u+(rn()-.5)*a*w])}return r},
+ add=(o,i,m)=>{const R=mk(o.concat(i));R.Lo=mk(o).L;R.m=m;gT.push(R)},sp=[[-576,150]];
  for(let i=0;i<8;i++)for(let r=0;r<3;r++){const X=-215+i*52+(r%2?26:0);if(r==2&&X>60&&X<140||nv(X,16+r*34)||X+24>147.5)continue;sp.push([3*X,3*(16+r*34)])}
  sp.sort((p,q)=>Math.hypot(p[0]-300,p[1]-262)-Math.hypot(q[0]-300,q[1]-262));
- sp.slice(0,6).forEach(c=>{const t=Math.atan2((262-c[1])/48,(300-c[0])/72);gT.push(mk([[300,470],[300,262],[c[0]+72*Math.cos(t),c[1]+48*Math.sin(t)]]))});
- for(let i=0;i<8;i++)gT.push(mk([[300,470],...gasR(3*(-218+i*49))]));return gT}
+ sp.slice(0,9).forEach(c=>{const t=Math.atan2((262-c[1])/48,(300-c[0])/72),E=[c[0]+72*Math.cos(t),c[1]+48*Math.sin(t)],A=[c[0]-18,c[1]-9],B=[c[0]+24,c[1]+9],T=Math.hypot(E[0]-A[0],E[1]-A[1])<Math.hypot(E[0]-B[0],E[1]-B[1])?A:B;add([[300,470],[300,262],E],leg(E,T,6,14),0)});
+ for(let i=0;i<8;i++){const cx=3*(-218+i*49),O=[[300,470],...gasR(cx)];
+  [-1,1].forEach(sg=>{const W=[[cx+sg*24,-52],[cx+sg*45,-66]];add(O,W.concat(leg(W[1],[cx+sg*41,sg<0?-95:-75],3,10)),0)});
+  {const sg=i%2?1:-1,W=[[cx+sg*24,-52],[cx+sg*53,-68]];add(O,W.concat(leg(W[1],[cx+sg*53,-285],8,10),leg([cx+sg*53,-285],[cx-2.6,-292],3,6)),1)}}
+ return gT}
+function gasDraw(rd){const gp=3+15*Math.min(1,ph*1.3),GT=gasT(),op=Math.min(1,(gp-3)/15),g0=x.globalAlpha;
+ for(let k=0,n=Math.ceil(GT.length*op);k<n;k++)for(const o of[0,1]){const T=GT[(k*5+o*3)%GT.length],s=(lt*70*(.5+.5*op)+k*37+o*53)%T.L,u=o?T.L-s:s,pos=at(T,u),inn=u>T.Lo,j=inn?5:2.5,O2=T.m?!o:!!o;
+  x.globalAlpha=g0*Math.min(1,s/25,(T.L-s)/25);
+  ci(pos[0]+Math.sin(lt*4+k+o)*j+(inn?Math.sin(lt*9+k*2)*2:0),pos[1]+Math.cos(lt*3+k)*j+(inn?Math.cos(lt*8+k)*2:0),rd,O2?(k%3?'#e6f2e8':'#8fd0ff'):'#9fe6ff')}
+ x.globalAlpha=g0}
 function LTis(){
  rr(-720,-450,1440,900,0,'#0b2624');
  rr(-720,-423,1170,15,6,'#d9c27a');for(let i=0;i<6;i++)rr(-714+i*195,-402,183,72,15,'#6fa57a44','#9be28a',3);
  tx('Kutikula',470,-415,'#d9c27a',13,'left');tx('Epidermis',470,-366,'#9be28a',13,'left');tx('Palisadengewebe',470,-200,'#9be28a',13,'left');tx('Schwammgewebe',470,100,'#9be28a',13,'left');
  for(let i=0;i<8;i++){NL=i!=2;tc(3*(-218+i*49),-174,.66,LCell);NL=0}
- for(let i=0;i<8;i++)for(let r=0;r<3;r++){const X=-215+i*52+(r%2?26:0),Y=3*(16+r*34);if(r==2&&X>60&&X<140||nv(X,16+r*34)||X+24>147.5)continue;el(3*X,Y,72,48,0,'#3f8f4a22','#7fd08a',3);el(3*X-18,Y-9,18,12,0,'#2f9a4a');el(3*X+24,Y+9,18,12,0,'#2f9a4a')}
- el(-576,150,72,48,0,'#3f8f4a22','#7fd08a',3);el(-594,141,18,12,0,'#2f9a4a');el(-552,159,18,12,0,'#2f9a4a');
+ for(let i=0;i<8;i++)for(let r=0;r<3;r++){const X=-215+i*52+(r%2?26:0),Y=3*(16+r*34);if(r==2&&X>60&&X<140||nv(X,16+r*34)||X+24>147.5)continue;{const nl=NL;NL=1;tc(3*X,Y,.48,LCellS);NL=nl}}
+ {const nl=NL;NL=1;tc(-576,150,.48,LCellS);NL=nl}
  tc(-390,102,.57,LVein);
  const gp=3+15*Math.min(1,ph*1.3),gx=14+gp*.9;
  for(let i=0;i<5;i++)rr(-714+i*168,300,156,36,12,'#6fa57a44','#9be28a',3);rr(126,300,138,36,12,'#6fa57a44','#9be28a',3);rr(336,300,102,36,12,'#6fa57a44','#9be28a',3);
  rr(-720,338,984,6,3,'#d9c27a');rr(336,338,102,6,3,'#d9c27a');
  [-1,1].forEach(sg=>{el(300+sg*gx,318,22,26,0,'#3f9a55','#cfeec0',3);ln(300+sg*(gx-12),302,300+sg*(gx-12),334,'#e6f2e8',4);for(let k=0;k<3;k++)chlH(300+sg*26,305+k*13,7,4.5)});
- const GT=gasT(),op=Math.min(1,(gp-3)/15),g0=x.globalAlpha;
- for(let k=0,n=Math.ceil(GT.length*op);k<n;k++)for(const o of[0,1]){const T=GT[(k*5+o*3)%GT.length],s=(lt*70*(.5+.5*op)+k*37+o*53)%T.L,pos=at(T,o?T.L-s:s);
-  x.globalAlpha=g0*Math.min(1,s/25,(T.L-s)/25);ci(pos[0]+Math.sin(lt*4+k+o)*2.5,pos[1]+Math.cos(lt*3+k)*2.5,3.2,o?(k%3?'#e6f2e8':'#8fd0ff'):'#9fe6ff')}
- x.globalAlpha=g0;
+ gasDraw(3.2);
  tx('Spaltöffnung',340,276,'#e6f2e8',13,'left');tx('Atemhöhle',340,240,'#8fb3a6',12,'left');tx('Schließzelle',390,300,'#cfeec0',12,'left');tx('Pore',300,288,'#ffe45c',11);tx('Außenluft',-60,420,'#8fb3a6',12);
  tx('CO₂ → zu Palisaden- und Schwammzellen',286,440,'#9fe6ff',12,'right');tx('O₂ + H₂O ← aus den Zellen',314,440,'#e6f2e8',12,'left');tx('Untere Epidermis mit Kutikula',-300,372,'#9be28a',12)}
 N[10]={f:LFnr,w:300,h:300,pa:1.5,pb:2.3,k:[[19,-150,-70,.2]]};
@@ -556,18 +566,252 @@ GLV[23]=[['LHC',[['#3f8f4a','r','LHC-Protein','grünes Gehäuse mit Helices.'],[
 GLV[24]=[['Schwammparenchymzelle',[['#c9e8a0','r','Zellwand','Zellulose, gibt der Zelle Form.'],['#9fe6ff','r','Vakuole','speichert Wasser.'],['#8a6fd2','c','Zellkern','enthält die DNA.'],['#3f9b5a','c','Chloroplasten','grüne Ellipsen am Rand. Zoome auf einen.']]]];
 LV[25]=['Blattgewebe im Detail','Der Querschnitt vergrößert: Palisadenzellen mit Chloroplasten, Leitbündel mit Xylem und Phloem, Spaltöffnung mit Schließzellen. Die Chips springen direkt zu den Bereichen. Zoome auf einen Chloroplasten.'];
 GLV[25]=[...GLV[13],...GLV[14],...GLV[15]];GLV[13]=GLV[14]=GLV[15]=null;
+// ===== Mitochondrium (Ebenen 26-33) =====
+const OR='#e0873c',PE='#ffc78f',RD='#ff7a6b',YE='#ffe45c';
+const pth=(P,t)=>{const n=P.length-1,i=Math.min(n-1,Math.floor(t*n)),f=t*n-i;return[P[i][0]+(P[i+1][0]-P[i][0])*f,P[i][1]+(P[i+1][1]-P[i][1])*f]};
+const IMSc='#4a2f14',MXc='#17342f',DK='#c9702a',CRI=[[-196,1],[-163,-1],[-130,1],[-97,-1],[-64,1],[33,-1],[64,1],[97,-1],[130,1],[163,-1],[196,1]];
+const yb=X=>108*Math.sqrt(Math.max(0,1-(X/234)**2)),vb=()=>{const s=(NX-camx)*Z+W/2,t=(NY-camy)*Z+CY;return[-s/cu,-t/cu,(W-s)/cu,(H-t)/cu]};
+const spc=yt=>{const[a,b,c,d]=vb(),t=Math.max(yt,b-10);x.globalCompositeOperation='destination-over';x.fillStyle=MXc;x.fillRect(a,0,c-a,Math.max(0,d));x.fillStyle=IMSc;if(t<0)x.fillRect(a,t,c-a,-t);x.globalCompositeOperation='source-over'};
+function mem(y,th,s,r,c){const[a,,b]=vb(),i0=Math.floor(a/s),i1=Math.ceil(b/s);x.fillStyle=(c||'#8a5a2a')+'88';x.fillRect(a,y-th,b-a,2*th);
+ x.beginPath();for(let i=i0;i<=i1;i++){x.moveTo(i*s+r,y-th);x.arc(i*s,y-th,r,0,TAU);x.moveTo(i*s+s/2+r,y+th);x.arc(i*s+s/2,y+th,r,0,TAU)}x.fillStyle=c||PE;x.fill();
+ x.beginPath();for(let i=i0;i<=i1;i++){x.moveTo(i*s,y-th+r);x.lineTo(i*s,y-r*.6);x.moveTo(i*s+s/2,y+th-r);x.lineTo(i*s+s/2,y+r*.6)}x.strokeStyle=DK;x.lineWidth=1/cu;x.stroke()}
+function mxP(c){c=c||x;c.beginPath();c.moveTo(-234,0);
+ for(const s of[1,-1]){let cur=-s*234;const Y=X=>-s*yb(X);
+  for(const k of CRI.filter(k=>k[1]==s).sort((p,q)=>s*(p[0]-q[0])).concat([[s*234]])){
+   const cx=k[0],last=k.length==1,en=last?cx:cx-s*5;
+   for(let X=cur;s*X<s*en;X+=s*8)c.lineTo(X,Y(X));c.lineTo(en,Y(en));if(last)break;
+   const Lh=(Math.abs(cx)>150?.42:.6)*2*yb(cx),y1=Y(cx-s*5),y2=Y(cx+s*5);
+   c.bezierCurveTo(cx-s*5,y1+s*Lh*.3,cx-s*10,y1+s*Lh*.3,cx-s*10,y1+s*Lh*.5);
+   c.lineTo(cx-s*10,y1+s*(Lh-10));c.bezierCurveTo(cx-s*10,y1+s*Lh,cx+s*10,y1+s*Lh,cx+s*10,y1+s*(Lh-10));
+   c.lineTo(cx+s*10,y2+s*Lh*.5);c.bezierCurveTo(cx+s*10,y2+s*Lh*.3,cx+s*5,y2+s*Lh*.3,cx+s*5,y2);cur=cx+s*5}}
+ c.closePath()}
+const MQ=[],OQ=[],MS=[],MG=[],MPR=[],MTH=2,MHR=.45,pr=r=>Math.min(r,3.5/cu);
+{const P=[];let px=0,py=0,bz=0;const R={beginPath(){},closePath(){},moveTo(a,b){px=a;py=b;P.push([a,b,0])},lineTo(a,b){px=a;py=b;P.push([a,b,0])},
+  bezierCurveTo(a,b,c,d,e,f){const x0=px,y0=py,bi=bz++%3;for(let i=1;i<=12;i++){const t=i/12,u=1-t;px=u*u*u*x0+3*u*u*t*a+3*u*t*t*c+t*t*t*e;py=u*u*u*y0+3*u*u*t*b+3*u*t*t*d+t*t*t*f;P.push([px,py,bi==1?1:(bi==0&&i<=3||bi==2&&i>=10)?2:0])}}};
+ mxP(R);
+ for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<1e-6)continue;for(let d=0;d<L;d+=2)MQ.push([a[0]+(b[0]-a[0])*d/L,a[1]+(b[1]-a[1])*d/L,(b[0]-a[0])/L,(b[1]-a[1])/L,b[2]])}
+ for(let t=0;t<TAU;){const sx=-250*Math.sin(t),sy=125*Math.cos(t),L=Math.hypot(sx,sy);OQ.push([250*Math.cos(t),125*Math.sin(t),sx/L,sy/L,0]);t+=2/L}
+ const ang=X=>Math.atan(108*X/(234*234*Math.sqrt(1-(X/234)**2))),
+ ni=X=>{let b=0,bd=1e9;MQ.forEach((q,i)=>{if(q[1]<-92){const d=Math.abs(q[0]-X);if(d<bd){bd=d;b=i}}});return b};
+ [[-42,'I'],[-25,'II'],[-8,'III'],[9,'IV'],[26,'A']].forEach(a=>MS.push([a[1],a[0],-yb(a[0]),ang(a[0]),ni(a[0])]));
+ MG.push([ni(-42),ni(-25),ni(-8),ni(9)]);
+ {let r=[];MQ.forEach(q=>{if(q[4]==1)r.push(q);else if(r.length){const m=r[r.length>>1];MS.push(['D',m[0],m[1],Math.atan2(m[3],m[2]),-1]);r=[]}})}
+ const sk=q=>q[4]||(q[1]<-92&&Math.abs(q[0])<64),runs=[];
+ {let c=null;MQ.forEach((q,i)=>{if(sk(q)){if(c){runs.push(c);c=null}}else if(!c)c=[i,i];else c[1]=i});if(c)runs.push(c)}
+ const CAP={I:[8.4,4.6,5.2],II:[8.2,3,3.3],III:[5.4,5.9,4.8],IV:[4.6,4.6,4.2],A:[10,4.8,3.2],D:[10,4.8,6.6]},
+ pts=S=>{const c=CAP[S[0]],nx=Math.sin(S[3]),ny=-Math.cos(S[3]),r=[];for(let k=0;k<=4;k++){const u=-c[0]+(c[0]+c[1])*k/4;r.push([S[1]+nx*u,S[2]+ny*u])}return r},
+ cd=(A,B)=>{const a=pts(A),b=pts(B);let m=1e9;for(const p of a)for(const q of b)m=Math.min(m,Math.hypot(p[0]-q[0],p[1]-q[1]));return m-CAP[A[0]][2]-CAP[B[0]][2]},
+ fits=b=>b.every(a=>MS.every(s=>cd(a,s)>=1)),
+ mk=(t,i)=>{const n=Math.round(i),q=MQ[n];return[t,q[0],q[1],Math.atan2(q[3],q[2]),n]};
+ runs.forEach(r=>{let p=r[0]+3;while(p+26<=r[1]-3){const b=['I','II','III','IV'].map((t,j)=>mk(t,p+j*8.5)),wa=p+34<=r[1]-3,b5=wa?b.concat([mk('A',p+34)]):b,use=fits(b5)?b5:fits(b)?b:null;
+  if(use){use.forEach(a=>MS.push(a));MG.push([b[0][4],b[1][4],b[2][4],b[3][4]]);p+=use.length*8.5}else p+=8.5}});
+ {let sd=11;const rn=()=>(sd=(sd*16807)%2147483647)/2147483647,inM=(X,Y)=>{if((X/226)**2+(Y/100)**2>1)return false;for(const c of CRI){const e=yb(c[0]),y0=-c[1]*e,y1=y0+c[1]*((Math.abs(c[0])>150?.42:.6)*2*e+10);if(Math.abs(X-c[0])<15&&Y>Math.min(y0,y1)-12&&Y<Math.max(y0,y1)+12)return false}return true};
+  while(MPR.length<160){const X=(rn()*2-1)*226,Y=(rn()*2-1)*100;if(inM(X,Y)&&Math.hypot(X+22,Y)>24&&Math.hypot(X-222,Y-4)>14)MPR.push([X,Y,.45+rn()*.8])}}}
+// Einheitliche H⁺-Animation: Hintergrund-Pool (Intermembranraum viele, Matrix wenige) + gerichtete Flüsse
+// Pumpen (Komplex I, III, IV): Matrix -> Intermembranraum. ATP-Synthase: Intermembranraum -> Matrix.
+const HPUMP=2.8,HSYN=1.43,HI=[],HMA=[];
+{let sd=23;const rn=()=>(sd=(sd*16807)%2147483647)/2147483647,
+ dmin=(X,Y)=>{let m=1e9;for(const q of MQ){const d=(q[0]-X)**2+(q[1]-Y)**2;if(d<m)m=d}return Math.sqrt(m)},
+ inP=(X,Y)=>{let c=false;for(let i=0,j=MQ.length-1;i<MQ.length;j=i++){const a=MQ[i],b=MQ[j];if((a[1]>Y)!=(b[1]>Y)&&X<(b[0]-a[0])*(Y-a[1])/(b[1]-a[1])+a[0])c=!c}return c},
+ near=(X,Y)=>MS.some(S=>Math.hypot(X-S[1],Y-S[2])<(S[0]=='D'?13:S[0]=='A'?9:8)),
+ add=(A,X,Y)=>A.push([X,Y,rn()*TAU,1+rn()*1.6,1+rn()*1.6,.3+rn()*.45]);
+ let g=0;
+ while(HI.length<540&&g++<40000){const q=MQ[rn()*MQ.length|0],o=3+rn()*10,X=q[0]+q[3]*o,Y=q[1]-q[2]*o;
+  if((X/246)**2+(Y/121)**2>1||inP(X,Y)||dmin(X,Y)<2.8||near(X,Y))continue;add(HI,X,Y)}
+ g=0;
+ while(HMA.length<140&&g++<40000){const q=MQ[rn()*MQ.length|0],o=-(3.2+rn()*16),X=q[0]+q[3]*o,Y=q[1]-q[2]*o;
+  if(!inP(X,Y)||dmin(X,Y)<2.8||near(X,Y)||Math.hypot(X+22,Y)<28||Math.hypot(X-222,Y-4)<16)continue;add(HMA,X,Y)}}
+const hr=()=>Math.min(2.3,clamp(3.2+(cu-6)*.12,3.2,6.5)/cu),
+ hdot=(X,Y,u,mv)=>{const a=Math.min(1,u/.14,(1-u)/.14);if(a<=.02)return;const g=x.globalAlpha;x.globalAlpha=g*a;ci(X,Y,hr(),RD,mv?'#fff':null,.7);x.globalAlpha=g},
+ synFlow=p0=>{for(let k=0;k<5;k++){const u=(lt/HSYN+k/5+(p0||0))%1;hdot(-.8+Math.sin(k*2+u*6)*.3,-9.5+13*u,u,1)}},
+ hpool=(A,n,ok)=>{const r=hr();x.beginPath();for(let i=0;i<n;i++){const h=A[i],X=h[0]+Math.sin(lt*h[3]+h[2])*h[5],Y=h[1]+Math.cos(lt*h[4]+h[2]*1.7)*h[5];if(!ok(X,Y))continue;x.moveTo(X+r,Y);x.arc(X,Y,r,0,TAU)}x.fillStyle=RD;x.fill()};
+function cxD(t,d,p0){
+ if(t=='I'){rr(-4.5,2,7.6,6.4,1.2,'#4aa3c7cc','#fff',.6);rr(-5,-4.6,10,9.2,1.4,'#4aa3c7cc','#fff',.6)}
+ else if(t=='II'){rr(-2.6,-2.8,5.2,5.6,1.2,'#9a7fd6cc','#fff',.6);rr(-2.9,2.2,5.8,5.8,1.2,'#9a7fd6cc','#fff',.6)}
+ else if(t=='III'){rr(-4.6,-3.2,9.2,6.4,1.4,'#c25f9acc','#fff',.6);rr(-4.6,-5.8,3.8,3.2,1,'#c25f9acc','#fff',.6);rr(.8,-5.8,3.8,3.2,1,'#c25f9acc','#fff',.6);rr(-3.4,2.8,6.8,2.4,1,'#c25f9acc','#fff',.6)}
+ else if(t=='IV')rr(-4,-4.6,8,9.2,1.4,'#d9693acc','#fff',.6);
+ else{x.save();x.scale(.03,.03);cu*=.03;atpB();cu/=.03;x.restore();synFlow(p0)}
+ if(d>.02){const g=x.globalAlpha;x.globalAlpha=g*d;
+  if(t=='I'){[-3.3,0,3.3].forEach(X=>ci(X,0,1.35,'#2f87a8','#fff',.4));ci(-3.4,7.3,.8,'#f5d36b','#fff',.3);[[-3,5.4],[-2.4,3.8],[-1.7,2.4],[-.8,1.2]].forEach(q=>ci(q[0],q[1],.45,'#e0a040'));ci(.2,1,.9,null,'#9fe6ff',.5)}
+  else if(t=='II'){ci(0,5.2,.9,'#f5d36b','#fff',.3);[4.2,2.8,1.4].forEach(Y=>ci(0,Y,.5,'#e0a040'));ci(0,-1.2,.7,'#b53a3a','#fff',.3);ci(1.4,.2,.8,null,'#9fe6ff',.5)}
+  else if(t=='III'){[[-2.3,.8],[-2.3,-1.2]].forEach(q=>ci(q[0],q[1],.7,'#b53a3a','#fff',.3));ci(-2.8,-5,.6,'#e0a040');ci(2.8,-4.6,.7,'#b53a3a','#ffd7ef',.5);ci(1.2,-1.4,.9,null,'#9fe6ff',.5);ci(-2.4,2.6,.9,null,'#9fe6ff',.5)}
+  else if(t=='IV'){ci(-1.6,-3,.7,'#5fd0c0','#fff',.3);ci(-1.6,-.4,.7,'#b53a3a','#fff',.3);ci(.9,1.3,.7,'#b53a3a','#fff',.3);ci(2.3,1.3,.6,'#5fd0c0','#fff',.3)}
+  else{const q2=(lt*.4)%1;ci(-5+q2*3,6.5,pr(.5),'#ffb86b')}
+  x.globalAlpha=g}}
+function bil(Q,ok){x.beginPath();for(const q of Q){if(!ok(q[0],q[1]))continue;for(const s of[1,-1]){const X=q[0]+q[3]*MTH*s,Y=q[1]-q[2]*MTH*s;x.moveTo(X+MHR,Y);x.arc(X,Y,MHR,0,TAU)}}x.fillStyle=PE;x.fill();
+ x.beginPath();for(const q of Q){if(!ok(q[0],q[1]))continue;for(const s of[1,-1]){x.moveTo(q[0]+q[3]*(MTH-MHR)*s,q[1]-q[2]*(MTH-MHR)*s);x.lineTo(q[0]+q[3]*.3*s,q[1]-q[2]*.3*s)}}x.strokeStyle=DK;x.lineWidth=1/cu;x.stroke()}
+const LN={I:['Komplex I','NADH+H⁺ → NAD⁺','4 H⁺'],II:['Komplex II','FADH₂ (aus Succinat)',''],III:['Komplex III','Ubichinol → Cytochrom c','4 H⁺'],IV:['Komplex IV','O₂ → H₂O','2 H⁺'],A:['ATP-Synthase','ADP + Pᵢ → ATP',''],D:['ATP-Synthase (Dimer)','ADP + Pᵢ → ATP','']};
+const qShape=p=>{x.save();x.translate(p[0],p[1]);x.rotate(p[2]);const lw=Math.max(.07,1.5/cu);
+ x.beginPath();x.moveTo(-.28,.15);for(let k=1;k<=7;k++)x.lineTo(-.28-k*.36,k%2?.12:-.12);x.strokeStyle='#bfeeff';x.lineWidth=lw;x.stroke();
+ x.beginPath();for(let k=0;k<6;k++){const a=k*1.0472+1.5708;x.lineTo(Math.cos(a)*.3,Math.sin(a)*.3)}x.closePath();x.strokeStyle='#9fe6ff';x.lineWidth=lw;x.stroke();
+ [-.55,.55].forEach(Y=>{x.beginPath();x.arc(0,Y,Math.max(.09,1.2/cu),0,TAU);x.fillStyle='#e0584f';x.fill()});x.restore()},
+ cShape=p=>{x.save();x.translate(p[0],p[1]);x.beginPath();x.arc(0,0,.9,0,TAU);x.fillStyle='#e8a4c8cc';x.fill();x.strokeStyle='#ffd7ef';x.lineWidth=Math.max(.06,1/cu);x.stroke();
+ x.beginPath();x.arc(-.25,-.1,.45,.4,2.6);x.strokeStyle='#b0527f';x.lineWidth=Math.max(.08,1.4/cu);x.stroke();
+ x.beginPath();x.arc(.35,.25,.3,0,TAU);x.fillStyle='#8f2d3a';x.fill();x.beginPath();x.arc(.35,.25,.1,0,TAU);x.fillStyle='#ffb86b';x.fill();x.restore()};
+function memDraw(bl,cl_,skip){const m=x.getTransform(),g0=x.globalAlpha,mg=30+10*cu,sc=(X,Y)=>[(m.a*X+m.c*Y+m.e)/DPR,(m.b*X+m.d*Y+m.f)/DPR],ok=(X,Y)=>{const p=sc(X,Y);return p[0]>-mg&&p[0]<W+mg&&p[1]>-mg&&p[1]<H+mg},
+ dd=clamp((cu-9)/6,0,1),la=clamp((cu-4.5)/1.5,0,1),lb2=clamp((cu-7)/2,0,1);
+ if(bl>.01){x.globalAlpha=g0*bl;mxP();x.strokeStyle='#8a5a2a88';x.lineWidth=2*MTH;x.stroke();x.beginPath();x.ellipse(0,0,250,125,0,0,TAU);x.strokeStyle='#e0873c66';x.lineWidth=2*MTH;x.stroke();bil(MQ,ok);bil(OQ,ok)}
+ x.globalAlpha=g0;hpool(HI,Math.min(HI.length,Math.round(clamp(120+(cu-1)*60,120,540))),ok);hpool(HMA,Math.min(HMA.length,Math.round(clamp(10+(cu-1)*14,10,140))),ok);
+ if(cl_>.01){x.globalAlpha=g0*cl_;
+  x.beginPath();for(const q of MPR){if(!ok(q[0],q[1]))continue;x.moveTo(q[0]+q[2],q[1]);x.arc(q[0],q[1],q[2],0,TAU)}x.fillStyle='#2b5b4b';x.fill();
+  for(const S of MS){if(S===skip||!ok(S[1],S[2]))continue;x.save();x.translate(S[1],S[2]);x.rotate(S[3]);if(S[0]=='D'){x.translate(-3.2,0);cxD('A',dd,S[1]*.173);x.translate(6.4,0);cxD('A',dd,S[1]*.173+.5)}else cxD(S[0],dd,S[1]*.173);x.restore();
+   if(la>.02){const L=LN[S[0]],nx=Math.sin(S[3]),ny=-Math.cos(S[3]),dm=S[0]=='A'||S[0]=='D'?13.5:11.5,gA=x.globalAlpha;
+    x.globalAlpha=gA*la;tx(L[0],S[1]-nx*dm,S[2]-ny*dm,'#e6f2e8',10);
+    if(lb2>.02){x.globalAlpha=gA*lb2;tx(L[1],S[1]-nx*(dm+3.4),S[2]-ny*(dm+3.4),'#a9c4b8',9);if(L[2])tx(L[2],S[1]+nx*9.5,S[2]+ny*9.5,RD,9)}
+    x.globalAlpha=gA}}
+  const t=lt,pp=(i0,i1,u,o)=>{const f=i0+(i1-i0)*u,i=Math.max(0,Math.min(MQ.length-2,Math.floor(f))),a=MQ[i],b=MQ[i+1],r=f-i;return[a[0]+(b[0]-a[0])*r+a[3]*o,a[1]+(b[1]-a[1])*r-a[2]*o,Math.atan2(b[1]-a[1],b[0]-a[0])]},
+  dot=(q,r,c)=>{x.beginPath();x.arc(q[0],q[1],Math.min(r,3.2/cu),0,TAU);x.fillStyle=c;x.fill()};
+  for(let gi=0;gi<MG.length;gi++){const G=MG[gi];let X0=1e9,Y0=1e9,X1=-1e9,Y1=-1e9;for(const i of G){const q=sc(MQ[i][0],MQ[i][1]);X0=Math.min(X0,q[0]);X1=Math.max(X1,q[0]);Y0=Math.min(Y0,q[1]);Y1=Math.max(Y1,q[1])}
+   if(X1<-mg||X0>W+mg||Y1<-mg||Y0>H+mg)continue;
+   const qa=pp(G[0],G[2],(t*.2)%1,Math.sin(t*3)*.5),qb=pp(G[1],G[2],(t*.22+.4)%1,Math.sin(t*3+2)*.5),cc=pp(G[2],G[3],(t*.25)%1,4.2);
+   qShape(qa);qShape(qb);cShape(cc);
+   for(let k=0;k<3;k++){const v=(t*.2+k/3)%1;dot(v<.5?pp(G[0],G[2],v*2,0):pp(G[2],G[3],(v-.5)*2,4),.5,'#ffe45c')}
+   dot(pp(G[1],G[2],(t*.22+.2)%1,0),.5,'#ffe45c');
+   [[G[0],4],[G[2],4],[G[3],2]].forEach((P,pi)=>{for(let k=0;k<P[1];k++){const u=(t/HPUMP+k/P[1]+gi*.37+pi*.21)%1,j=P[0]+(k-(P[1]-1)/2)*1.6,q=pp(j,j,0,-10+u*20);hdot(q[0],q[1],u,1)}});
+   if(lb2>.02){const gA=x.globalAlpha;x.globalAlpha=gA*lb2;tx('Ubichinon (Q)',qa[0],qa[1]-2.8,'#9fe6ff',9);tx('Cytochrom c',cc[0],cc[1]-2.8,'#ffd7ef',9);x.globalAlpha=gA}}}
+ x.globalAlpha=g0}
+function LCitF(){x.save();x.scale(1/.11,1/.11);x.translate(22,0);cu/=.11;memDraw(1,1);cu*=.11;x.restore();LCit()}
+function LCitBd2(){x.save();x.scale(1/.11,1/.11);x.translate(22,0);LMitBd();x.restore()}
+function LMitBd(){el(0,0,250,125,0,IMSc);mxP();x.fillStyle=MXc;x.fill()}
+const lb=(t,X,Y,X2,Y2,c,al)=>{ln(X,Y2>Y?Y+4:Y-11,X2,Y2,c+'88',1);ci(X2,Y2,2,c);tx(t,X,Y,c,10,al)};
+const RBM=[[-212,-14],[-200,16],[-214,30],[-215,-34],[-120,66],[-86,-58],[62,44],[113,-40],[146,0],[-28,-70],[166,-48],[8,60]];
+function LMit(){
+ const bl=clamp((cu-2.6)/2.4,0,1),g0=x.globalAlpha;x.globalAlpha=g0*(1-bl);el(0,0,250,125,0,null,OR,5);mxP();x.strokeStyle=PE;x.lineWidth=3/cu;x.stroke();x.globalAlpha=g0;memDraw(bl,clamp((cu-3)/2,0,1));
+ RBM.forEach((p,i)=>rib(p[0]+Math.sin(lt*.5+i)*1.5,p[1]+Math.cos(lt*.4+i)*1.5,.45,i));
+ el(222,4,9,9,0,null,'#c6b5ff',2);
+ ci(-22,0,15,null,'#ffffff44',1.5);for(let k=0;k<8;k++){const a=k/8*TAU-1.5708;ci(-22+Math.cos(a)*15,Math.sin(a)*15,2,OR)}
+ tx('Citratzyklus',-22,-22,PE,9);tx('Pyruvat → Acetyl-CoA',-22,34,YE,9);
+ for(let k=0;k<3;k++){const q=(lt*.12+k/3)%1;ci(-262+q*226,-6+Math.sin(q*9)*3,pr(2.6),YE,'#fff',.6)}
+ lb('Äußere Membran',-205,-138,-170,-92,OR,'center');lb('Innere Membran',-112,-138,-112,-95,PE,'center');lb('Intermembranraum (H⁺ hoch)',178,-138,190,-72,'#ff9f94','center');
+ lb('Crista',-205,146,-163,50,PE,'center');lb('Matrix',-30,146,-30,60,'#9fe6ff','center');lb('mtDNA',224,34,222,13,'#c6b5ff','center');lb('Ribosomen',-262,50,-214,31,'#e9dcae','center')}
+const XS=[[-400,100,'#4aa3c7','Komplex I'],[-260,56,'#9a7fd6','Komplex II'],[-120,92,'#c25f9a','Komplex III'],[150,80,'#d9693a','Komplex IV']],EP=[[-445,90],[-400,10],[-330,6],[-120,0],[-60,-64],[60,-64],[150,0],[170,92]],EP2=[[-260,96],[-260,8],[-120,2]];
+function atpB(){
+ rr(-80,-80,160,160,36,OR,PE,2);ci(0,0,50,'#f0a060','#fff',1.5);
+ for(let k=0;k<10;k++){const a=k*.628+lt*2.2;ci(Math.cos(a)*34,Math.sin(a)*34,7,'#ffe0a8')}
+ rr(60,80,20,150,8,DK,PE,1.5);rr(-14,80,28,80,8,DK,PE,1.5);
+ [[-52,190],[52,190],[0,280]].forEach(p=>ci(p[0],p[1],50,'#f0a060','#fff',1.5));
+ ln(0,100,Math.cos(lt*2.2)*18,235,'#fff',5)}
+const CS=MS.filter(S=>S[0]!='D'&&Math.abs(S[1])<64&&S[2]<-92).sort((a,b)=>a[1]-b[1]).map(S=>[S[1]*10,(S[2]+108)*10,S[3]]),sl=(j,u,v)=>{const S=CS[j],c=Math.cos(S[2]),s=Math.sin(S[2]);return[S[0]+u*c-v*s,S[1]+u*s+v*c]},
+EQ=[[0,-60,90],[0,0,10],[1,0,6],[2,0,0],[2,40,-64],[3,-30,-64],[3,0,0],[3,25,92]],EQ2=[[1,0,96],[1,0,8],[2,0,2]];
+function LCrBd(){x.save();x.scale(10,10);x.translate(0,108);LMitBd();x.restore()}
+function LCr(){
+ x.save();x.scale(10,10);x.translate(0,108);cu*=10;memDraw(1,1);cu/=10;x.restore();
+ const T=(t,j,u,v,c,z,al)=>{const p=sl(j,u,v);tx(t,p[0],p[1],c,z||10,al)};
+ T('Intermembranraum (H⁺ hoch)',0,-120,-130,PE,12,'left');T('Matrix (H⁺ niedrig)',0,-120,230,'#9fe6ff',12,'left');T('Äußere Membran',4,200,-196,OR,11,'right');T('Innere Membran',4,200,-30,PE,10,'right');}
+const AS=MS.find(s=>s[0]=='A'&&s[1]==26);
+function LATbd(){x.save();x.scale(1/.03,1/.03);x.translate(-AS[1],-AS[2]);LMitBd();x.restore()}
+function LAT(){
+ x.save();x.scale(1/.03,1/.03);x.translate(-AS[1],-AS[2]);cu/=.03;memDraw(1,1,AS);cu*=.03;x.restore();
+ x.save();x.rotate(AS[3]);atpB();x.restore();
+ x.save();x.rotate(AS[3]);x.scale(1/.03,1/.03);cu/=.03;synFlow(0);cu*=.03;x.restore();
+ {const q=(lt*.4)%1;ci(-170+q*100,215,5,'#ffb86b','#fff',.5)}
+ tx('ADP + Pᵢ',-170,245,'#ffb86b',11);tx('→ ATP',110,290,PE,12,'left');
+ tx('F₀ (c-Ring)',92,-4,PE,10,'left');tx('F₁ (α₃β₃)',112,190,PE,10,'left');tx('γ-Stiel dreht',112,208,'#fff',9,'left');
+ tx('Intermembranraum (H⁺ hoch)',-200,-250,PE,12,'left');tx('Matrix (H⁺ niedrig)',-200,110,'#9fe6ff',12,'left');tx('ADP + Pᵢ → ATP',0,340,'#e6f2e8',11)}
+function LCitBd(){const[a,b,c,d]=vb();x.globalCompositeOperation='destination-over';x.fillStyle=MXc;x.fillRect(a,b,c-a,d-b);x.globalCompositeOperation='source-over'}
+const CI8=['Citrat','Isocitrat','α-Ketoglutarat','Succinyl-CoA','Succinat','Fumarat','Malat','Oxalacetat'],T8=['','CO₂ + NADH','CO₂ + NADH','GTP','FADH₂','H₂O','NADH','+ Acetyl-CoA'];
+function LCit(){
+ ci(0,0,118,null,'#ffffff44',2);
+ for(let i=0;i<8;i++){const a=i/8*TAU-1.5708,m=a+.3927;ci(Math.cos(a)*118,Math.sin(a)*118,9,OR,'#fff',1.5);tx(CI8[i],Math.cos(a)*150,Math.sin(a)*150+3,'#e6f2e8',10);tx(T8[i],Math.cos(m)*84,Math.sin(m)*84+3,YE,9)}
+ const a=(lt*.12)%1*TAU-1.5708;ci(Math.cos(a)*118,Math.sin(a)*118,5,YE,'#fff',1);
+ [[215,-62],[215,62]].forEach(p=>{ci(p[0],p[1],14,'#8f9f9a55','#8f9f9a',1.5);tx('CO₂',p[0],p[1]+4,'#e6f2e8',9)});
+ tx('Citratzyklus',0,4,PE,13);tx('Pyruvat → Acetyl-CoA (+ CO₂ + NADH)',0,190,'#c9e8b0',10)}
+N[26]={f:LMit,bd:LMitBd0,ov:1,w:540,h:300,k:[[27,0,-108,.1],[32,-22,0,.11]]};
+N[27]={f:LCr,bd:LCrBd,w:1000,h:480,k:[[28,CS[4][0],CS[4][1],.3],[29,...sl(3,-15,18),.1],[30,...sl(3,18,18),.1],[31,...sl(3,0,104),.1]]};
+N[28]={f:LAT,bd:LATbd,w:420,h:700,k:[[20,-170,215,.3]]};
+N[29]=molNode('Häm a₃ (Fe)',HM[0],HM[1],240,240);
+N[30]=molNode('Kupferzentrum Cu_B',[[0,0,'Cu'],[-55,-30,'N'],[55,-35,'N'],[0,60,'N']],[[0,1],[0,2],[0,3]],200,200);
+N[31]=molNode('Sauerstoff (O₂)',[[-34,0,'O'],[34,0,'O']],[[0,1]],200,120);
+N[32]={f:LCitF,bd:LCitBd2,ov:1,rad:340,w:480,h:400,k:[[33,215,-62,.2],[33,215,62,.2]]};
+N[33]=molNode('Kohlenstoffdioxid (CO₂)',[[0,0,'C'],[-62,0,'O'],[62,0,'O']],[[0,1],[0,2]],220,120);
+N[24].k.push([26,-92,-46,.052]);for(let i=0;i<8;i++)K25.push([26,3*(-218+i*49)-2.64,-295.44,.058]);
+LV[24][1]=LV[24][1].replace('Zoome auf einen Chloroplasten.','Zoome auf einen Chloroplasten oder auf das orange Mitochondrium.');
+LV[26]=['Mitochondrium','Außen die glatte äußere Membran, darunter der Intermembranraum (braun, H⁺ hoch). Die innere Membran faltet sich zu Cristae ein, deren Innenraum zum Intermembranraum gehört. Die Komplexe der Atmungskette sitzen überall in der inneren Membran, auch an den Cristae. In der grünen Matrix laufen Citratzyklus, mtDNA und Ribosomen. Die Glykolyse findet im Cytoplasma statt. Zoome an die Membran oder in die Matrix. Ganz nah an einem Komplex siehst du Fe-S-Cluster, Häm und Kupfer.'];
+LV[27]=['Atmungskette','Fünf Komplexe nebeneinander in der Membran: NADH+H⁺ gibt Elektronen an Komplex I, FADH₂ (aus Succinat) an Komplex II. Ubichinon (Q, ein kleines Molekül in der Membran) bringt sie zu III, Cytochrom c (ein kleines Protein im Intermembranraum) zu IV, der sie auf O₂ überträgt. I, III und IV pumpen H⁺ in den Intermembranraum (4 + 4 + 2 pro 2 e⁻). Durch die ATP-Synthase strömen die H⁺ wieder zurück in die Matrix. Zoome auf Komplex IV oder die ATP-Synthase.'];
+LV[28]=['ATP-Synthase (Mitochondrium)','Die protonenmotorische Kraft treibt H⁺ aus dem Intermembranraum durch F₀ in die Matrix. c-Ring und γ-Stiel drehen sich, in F₁ entsteht ATP aus ADP + Pᵢ. Zoome auf das Phosphat.'];
+LV[29]=['Häm a₃ (Fe)','In Komplex IV bindet das Eisen von Häm a₃ zusammen mit Cu_B den Sauerstoff. Fe wechselt zwischen Fe²⁺ und Fe³⁺. Zoome auf ein Atom.'];
+LV[30]=['Kupferzentrum Cu_B','Cu_B liegt neben Häm a₃ und wird von Stickstoffatomen der Histidine gehalten. Beide reduzieren gemeinsam O₂ zu Wasser.'];
+LV[31]=['Sauerstoff (O₂)','Letzter Elektronenakzeptor der Atmungskette: O₂ + 4 e⁻ + 4 H⁺ → 2 H₂O. Ohne ihn staut sich die Kette zurück.'];
+LV[32]=['Citratzyklus (Matrix)','Acetyl-CoA (C₂) verbindet sich mit Oxalacetat zu Citrat. Pro Runde entstehen 2 CO₂, 3 NADH, 1 FADH₂ und 1 GTP. NADH und FADH₂ liefern Elektronen an die Atmungskette. Zoome auf ein CO₂.'];
+LV[33]=['Kohlenstoffdioxid (CO₂)','Abfallprodukt der Decarboxylierung im Citratzyklus. Bei Licht nehmen die Chloroplasten es wieder auf.'];
+GLV[26]=[['Mitochondrium',[['#e0873c','r','Äußere Membran','orange, glatt und durchlässig für kleine Moleküle.'],['#4a2f14','r','Intermembranraum','braun: zwischen den Membranen und im Inneren jeder Crista. H⁺ hoch.'],['#ffc78f','r','Innere Membran, Cristae','helle Linie mit Einfaltungen. Ab starkem Zoom als Lipid-Doppelschicht.'],['#4aa3c7','r','Komplexe I bis IV','Blöcke in der gesamten inneren Membran, jeweils beschriftet. Zoome ganz nah heran.'],['#e0873c','r','ATP-Synthase','oranger Block mit Kopf in der Matrix, als Dimere an den Cristae-Spitzen.'],['#e0a040','c','Fe-S-Cluster','Elektronenüberträger in den Komplexen.'],['#b53a3a','c','Häm','Elektronenüberträger in Komplex II, III und IV.'],['#f5d36b','c','FMN, FAD','nehmen Elektronen von NADH bzw. Succinat auf.'],['#5fd0c0','c','Kupfer','Cu_A und Cu_B in Komplex IV.'],['#17342f','r','Matrix','dunkelgrün: Citratzyklus, mtDNA, Ribosomen und Enzyme. H⁺ niedrig.'],['#ff7a6b','c','Proton (H⁺)','rot, im Intermembranraum und in den Cristae angereichert. Die Komplexe pumpen sie hinein, die ATP-Synthase lässt sie zurück in die Matrix strömen.'],['#ffe45c','c','Pyruvat','gelb, aus der Glykolyse im Cytoplasma, wird zu Acetyl-CoA.']]]];
+GLV[27]=[['Komplexe',[['#4aa3c7','r','Komplex I','NADH-Dehydrogenase, pumpt 4 H⁺.'],['#9a7fd6','r','Komplex II','Succinat-Dehydrogenase, pumpt nicht.'],['#c25f9a','r','Komplex III','Cytochrom bc₁, pumpt 4 H⁺.'],['#d9693a','r','Komplex IV','Cytochrom-c-Oxidase, pumpt 2 H⁺, bildet H₂O.'],['#e0873c','r','ATP-Synthase','H⁺-Rückfluss treibt die ATP-Bildung.']]],['Teilchen',[['#ffe45c','c','Elektron (e⁻)','gelb, fließt von NADH zu O₂.'],['#ff7a6b','c','Proton (H⁺)','rot, im Intermembranraum viele, in der Matrix wenige. Komplex I, III und IV pumpen H⁺ von der Matrix in den Intermembranraum, durch die ATP-Synthase strömen sie zurück. Ein weißer Rand zeigt ein H⁺ im Fluss.'],['#9fe6ff','c','Ubichinon (Q)','kleines Molekül mit Chinonring und Schwanz (kein Protein), beweglich in der Membran. Pendelt von Komplex I und II zu III.'],['#ffd7ef','c','Cytochrom c','kleines Protein mit Häm, beweglich im Intermembranraum. Bringt Elektronen von III zu IV.']]]];
+GLV[28]=[['ATP-Synthase',[['#e0873c','r','F₀','Membranteil mit c-Ring, H⁺ treiben die Drehung.'],['#f0a060','c','F₁','drei Kugeln (α/β) in der Matrix, bilden ATP.'],['#ffffff','l','γ-Stiel','weißer Zeiger, dreht sich mit.']]]];
+GLV[32]=[['Citratzyklus',[['#e0873c','c','Zwischenprodukt','orange Punkte mit Namen auf dem Ring.'],['#ffe45c','t','Produkt','gelbe Schrift: NADH, FADH₂, GTP, CO₂.','NADH'],['#8f9f9a','c','CO₂','graue Kreise rechts, zoombar bis zu den Atomen.']]]];
+for(const i of[29,30,31,33])GLV[i]=[[LV[i][0],[['#9be28a','c','Atome','farbige Kreise, die Beschriftung nennt das Element.']]]];
+function LMitBd0(){const[a,b,c,d]=vb();x.globalCompositeOperation='destination-over';x.fillStyle='#174f3f';x.fillRect(a,b,c-a,d-b);x.globalCompositeOperation='source-over';LMitBd()}
+let cgT=null;
+function cgasT(){if(cgT)return cgT;cgT=[];let sd=3;const rn=()=>(sd=(sd*16807)%2147483647)/2147483647,
+ leg=(P,Q,n,a)=>{const r=[];for(let k=1;k<=n;k++){const u=k/n,w=Math.sin(u*Math.PI);r.push([P[0]+(Q[0]-P[0])*u+(rn()-.5)*a*w,P[1]+(Q[1]-P[1])*u+(rn()-.5)*a*w])}return r};
+ for(let k=0;k<30;k++){const th=k/30*TAU+.1,c=Math.cos(th),sn=Math.sin(th),G=GR[k%GR.length],T=[G[0]+(k%2?38:-38),G[1]+(rn()-.5)*40],O=[[285*c,180*sn],[235*c,150*sn],[224*c,139*sn]],R=mk(O.concat(leg(O[2],T,8,16)));R.Lo=mk(O).L;cgT.push(R)}
+ return cgT}
+function cgasDraw(){const GT=cgasT(),op=Math.min(1,.2+ph*1.2),g0=x.globalAlpha;
+ for(let k=0,n=Math.ceil(GT.length*2*op);k<n;k++)for(const o of[0,1]){const T=GT[k%GT.length],s=(lt*34+k*41+o*67)%T.L,u=o?T.L-s:s,q=at(T,u),j=u>T.Lo?3:1.5;
+  x.globalAlpha=g0*Math.min(1,s/20,(T.L-s)/20);
+  ci(q[0]+Math.sin(lt*5+k+o)*j,q[1]+Math.cos(lt*4+k*2)*j,pr(3),o?(k%3?'#e6f2e8':'#8fd0ff'):'#9fe6ff')}
+ x.globalAlpha=g0;tx('CO₂ strömt ein',-250,-100,'#9fe6ff',11,'right')}
+let evT=null;
+function evR(){if(evT)return evT;evT=[];let sd=5;const rn=()=>(sd=(sd*16807)%2147483647)/2147483647;
+ for(let k=0;k<9;k++){const x0=-340+k*85+rn()*30,P=[[x0,-270]];for(let j=1;j<=7;j++)P.push([x0+(rn()-.5)*(j>=3&&j<=5?30:70),-270+j*67.5]);P.push([x0+(rn()-.5)*50,270]);evT.push(mk(P))}return evT}
+function LEnvBd(){const[a,b,c,d]=vb();x.save();x.scale(20,20);x.translate(0,144.5);x.fillStyle='#174f3f';x.fillRect(a/20-2,b/20-146.5,(c-a)/20+4,(d-b)/20+4);x.beginPath();x.ellipse(0,0,235,150,0,0,TAU);x.fillStyle='#1d5d52';x.fill();x.beginPath();x.ellipse(0,0,224,139,0,0,TAU);x.fillStyle='#14414d';x.fill();x.restore()}
+function LEnv(){
+ x.save();x.scale(20,20);x.translate(0,144.5);cu*=20;envDraw(1,1);cu/=20;x.restore();
+ const L=(t,X,Y,c,al,z)=>tx(t,X,Y,c,z||11,al);
+ L('Cytoplasma',-390,-235,'#8fb3a6','left');L('Stroma',-390,235,'#8fb3a6','left');
+ L('Äußere Hüllmembran',390,-110,'#9be28a','right');L('Intermembranraum',390,0,'#bfe0d6','right');L('Innere Hüllmembran',390,110,'#8fd0a8','right');
+ 
+ L('CO₂ und O₂ diffundieren direkt durch die Lipid-Doppelschichten',0,-255,'#e6f2e8',null,10);
+ const R=evR(),n=Math.ceil(R.length*(.4+.6*Math.min(1,ph*1.3+.2))),g0=x.globalAlpha;
+ for(let k=0;k<n;k++)for(const o of[0,1]){const Tt=R[k],s=(lt*55+k*53+o*97)%Tt.L,q=at(Tt,o?Tt.L-s:s),j=Math.abs(q[1])>135?7:2.5;
+  x.globalAlpha=g0*Math.min(1,s/30,(Tt.L-s)/30);ci(q[0]+Math.sin(lt*5+k+o)*j,q[1]+Math.cos(lt*4+k*2)*j,pr(7),o?(k%3?'#e6f2e8':'#8fd0ff'):'#9fe6ff')}
+ x.globalAlpha=g0;ci(300,-238,pr(7),'#9fe6ff');L('CO₂',310,-234,'#9fe6ff','left',10);ci(350,-238,pr(7),'#e6f2e8');L('O₂',360,-234,'#e6f2e8','left',10)}
+N[34]=N[35]=N[36]={stub:1,w:1,h:1};
+N[37]={f:LEnv,bd:LEnvBd,ov:1,rad:500,w:800,h:520,k:[]};
+N[0].k.push([37,0,-144.5,.05]);
+LV[37]=['Hülle des Chloroplasten','Zwei Membranen umschließen den Chloroplasten: außen die durchlässige äußere Membran mit Porinen, innen die innere Membran mit Transportern. CO₂ und O₂ diffundieren direkt durch beide Lipid-Doppelschichten. Über TOC und TIC gelangen Proteine ins Stroma.'];
+GLV[37]=[['Hülle des Chloroplasten',[['#7fd08a','r','Äußere Membran','durchlässig, mit Porinen.'],['#1d5d52','r','Intermembranraum','schmaler Raum zwischen den Membranen.'],['#5fae7c','r','Innere Membran','selektiv, mit Transportern.'],['#3f8f6a','r','Porin','Kanal in der äußeren Membran.'],['#5f9fd0','r','TOC und TIC','Proteinimport in beiden Membranen.'],['#e0873c','r','Transporter','z. B. Triosephosphat-Translokator.'],['#9fe6ff','c','CO₂','diffundiert durch beide Membranen ins Stroma.'],['#e6f2e8','c','O₂','verlässt den Chloroplasten auf demselben Weg.']]]];
+GLV[0][0][1].push(['#9fe6ff','c','CO₂','kleine blaue Punkte, wandern durch die Hülle ins Stroma.'],['#e6f2e8','c','O₂','weiße Punkte, entstehen an den Thylakoiden und verlassen den Chloroplasten.']);
+const EQ_o=[],EQ_i=[],ENVS=[];
+{const mkE=(a,b,A)=>{for(let t=0;t<TAU;){const sx=-a*Math.sin(t),sy=b*Math.cos(t),L=Math.hypot(sx,sy);A.push([a*Math.cos(t),b*Math.sin(t),sx/L,sy/L]);t+=1/L}},
+ pt=(a,b,t)=>{const sx=-a*Math.sin(t),sy=b*Math.cos(t);return[a*Math.cos(t),b*Math.sin(t),Math.atan2(sy,sx)]};
+ mkE(235,150,EQ_o);mkE(224,139,EQ_i);
+ for(let k=0;k<22;k++){const t=-Math.PI/2+k*TAU/22,o=pt(235,150,t),i=pt(224,139,t);ENVS.push(['TOC',o[0],o[1],o[2]],['TIC',i[0],i[1],i[2]])}
+ const far=(X,Y,d)=>ENVS.every(s=>Math.hypot(s[1]-X,s[2]-Y)>d);
+ for(let j=7;j<EQ_o.length;j+=14){const q=EQ_o[j];if(far(q[0],q[1],8))ENVS.push(['P',q[0],q[1],Math.atan2(q[3],q[2])])}
+ for(let j=9;j<EQ_i.length;j+=17){const q=EQ_i[j];if(far(q[0],q[1],8))ENVS.push(['T',q[0],q[1],Math.atan2(q[3],q[2])])}}
+function envDraw(bl,cl_){const m=x.getTransform(),g0=x.globalAlpha,mg=30+10*cu,sc=(X,Y)=>[(m.a*X+m.c*Y+m.e)/DPR,(m.b*X+m.d*Y+m.f)/DPR],ok=(X,Y)=>{const p=sc(X,Y);return p[0]>-mg&&p[0]<W+mg&&p[1]>-mg&&p[1]<H+mg},
+ bilE=(Q,col)=>{x.beginPath();for(const q of Q){if(!ok(q[0],q[1]))continue;for(const s of[1,-1]){const X=q[0]+q[3]*s,Y=q[1]-q[2]*s;x.moveTo(X+.225,Y);x.arc(X,Y,.225,0,TAU)}}x.fillStyle=col;x.fill();
+  x.beginPath();for(const q of Q){if(!ok(q[0],q[1]))continue;for(const s of[1,-1]){x.moveTo(q[0]+q[3]*.78*s,q[1]-q[2]*.78*s);x.lineTo(q[0]+q[3]*.15*s,q[1]-q[2]*.15*s)}}x.strokeStyle=DK;x.lineWidth=1/cu;x.stroke()};
+ if(bl>.01){x.globalAlpha=g0*bl;[[235,150,'#7fd08a',EQ_o],[224,139,'#5fae7c',EQ_i]].forEach(e=>{x.beginPath();x.ellipse(0,0,e[0],e[1],0,0,TAU);x.strokeStyle=e[2]+'55';x.lineWidth=2;x.stroke();bilE(e[3],e[2])})}
+ if(cl_>.01){x.globalAlpha=g0*cl_;x.strokeStyle='#5f9fd055';x.lineWidth=1.6;
+  for(let k=0;k<ENVS.length;k++){const a=ENVS[k];if(a[0]!='TOC'||!ok(a[1],a[2]))continue;const b=ENVS[k+1];x.beginPath();x.moveTo(a[1],a[2]);x.lineTo(b[1],b[2]);x.stroke()}
+  for(const S of ENVS){if(!ok(S[1],S[2]))continue;x.save();x.translate(S[1],S[2]);x.rotate(S[3]);
+   if(S[0]=='P'){rr(-1.1,-1.9,2.2,3.2,.5,'#3f8f6acc','#cfeec0',.5);rr(-.25,-1.9,.5,3.2,.2,'#0f3a36')}
+   else if(S[0]=='T')rr(-1.1,-1.9,2.2,3.2,.5,'#e0873ccc','#ffc78f',.5);
+   else rr(-1.6,-2.3,3.2,4.1,.7,'#5f9fd0cc','#cfeaff',.5);x.restore()}
+  const la=clamp((cu-8)/3,0,1);if(la>.02){x.globalAlpha=g0*cl_*la;for(const S of ENVS){if(!ok(S[1],S[2]))continue;const o=S[0]=='P'||S[0]=='TOC'?1:-1,nx=Math.sin(S[3])*o,ny=-Math.cos(S[3])*o;tx(S[0]=='P'?'Porin':S[0]=='T'?'Transporter':S[0],S[1]+nx*4.2,S[2]+ny*4.2,S[0]=='T'?'#ffc78f':S[0]=='P'?'#cfeec0':'#cfeaff',9)}}}
+ x.globalAlpha=g0}
+N[0].ov=1;N[0].rad=320;N[1].ov=1;N[1].rad=400;N[24].rad=200;N[26].rad=420;
 let TBM=0,SB=-1;
 function measureTop(){const c=$('cap'),t=c.textContent;let m=0;LV.forEach(l=>{c.textContent=l[1];m=Math.max(m,$('top').getBoundingClientRect().bottom)});c.textContent=t;TBM=Math.min(m,Math.max(120,innerHeight*.3))}
-function subF(){const p=place(25),lx=(camx-p.x)/p.sc,ly=(camy-p.y)/p.sc;let b=-1,bd=1;for(const k in FOC){const f=FOC[k],d=Math.hypot(lx-f[0],ly-f[1])/(f[2]*.6)*(+k==SB?.85:1);if(d<bd){bd=d;b=+k}}return b}
-function chipSync(){SB=cl==25?subF():-1;[...chips.children].forEach(b=>b.classList.toggle('on',+b.dataset.i==cl||+b.dataset.i==SB))}
-[11,12,14,15,13,24,0,1,2,16,3,4,17,22,5,18,6,21,7,20,10,19,8,9].forEach(i=>{const b=document.createElement('button');b.textContent=LV[i][0].replace('-Komplex','');b.dataset.i=i;b.onclick=()=>go(i);chips.appendChild(b)});
+function subF(){const p=place(25),lx=(camx-p.x)/p.sc,ly=(camy-p.y)/p.sc;let b=-1,bd=1;for(const k in FOC){const f=FOC[k];if(f[4])continue;const d=Math.hypot(lx-f[0],ly-f[1])/(f[2]*.6)*(+k==SB?.85:1);if(d<bd){bd=d;b=+k}}return b}
+function chipSync(){SB=cl==25?subF():-1;const g=GRP.findIndex(q=>q[1].includes(SB>=0?SB:cl));if(g>=0&&g!=TG)showG(g);else hl();crumbs()}
+const GRP=[['Blatt',[11,12,14,15,13,24]],['Lichtreaktion',[0,37,1,2,3,4,5,6,7,23,10]],['Zellatmung',[26,32,27,28,29,30,31,33]],['Moleküle',[16,17,22,18,21,20,19,8,9]]];
+let TG=-1;const tabs=$('tabs');
+GRP.forEach((g,i)=>{const b=document.createElement('button');b.textContent=g[0];b.onclick=()=>showG(i);tabs.appendChild(b)});
+const hl=()=>[...chips.children].forEach(b=>b.classList.toggle('on',+b.dataset.i==cl||+b.dataset.i==SB));
+function showG(i){TG=i;[...tabs.children].forEach((b,j)=>b.classList.toggle('on',j==i));chips.textContent='';GRP[i][1].forEach(id=>{const b=document.createElement('button');b.textContent=LV[id][0].replace('-Komplex','');b.dataset.i=id;b.onclick=()=>go(id);chips.appendChild(b)});hl()}
+function crumbs(){const P=[];for(let i=cl;i>=0&&P.length<9;i=PR[i])P.unshift(i);$('bc').innerHTML=P.map(i=>'<span data-i="'+i+'">'+LV[i][0]+'</span>').join(' › ')}
+$('bc').onclick=e=>{const i=e.target.dataset.i;if(i)go(+i)};
+['pointerdown','wheel'].forEach(e=>cv.addEventListener(e,()=>{$('tip').style.display='none'},{once:true}));
+showG(0);
 measureTop();addEventListener('resize',measureTop);document.fonts&&document.fonts.ready.then(measureTop);
 
-const PL=[],PR={0:25,1:0,2:1,3:2,4:3,5:3,6:3,7:3,8:4,9:8,10:3,11:-1,12:11,13:12,14:12,15:12,16:2,17:4,18:5,19:10,20:7,21:6,22:4,23:3,24:25,25:12};
+const PL=[],PR={0:25,1:0,2:1,3:2,4:3,5:3,6:3,7:3,8:4,9:8,10:3,11:-1,12:11,13:12,14:12,15:12,16:2,17:4,18:5,19:10,20:7,21:6,22:4,23:3,24:25,25:12,26:24,27:26,28:27,29:27,30:27,31:27,32:26,33:32,37:0};
 function place(id){if(PL[id])return PL[id];const P=[];for(let i=id;i>=0;i=PR[i])P.unshift(i);let o={x:0,y:0,sc:1,f:1};
  for(let i=1;i<P.length;i++){const c=N[P[i-1]].k.filter(c=>c[0]==P[i]&&((c[4]||1)>0||N[P[i-1]].k.every(d=>d[0]!=P[i]||(d[4]||1)<0))).sort((a,b)=>a[1]*a[1]+a[2]*a[2]-b[1]*b[1]-b[2]*b[2])[0];o={x:o.x+o.sc*c[1],y:o.y+o.sc*o.f*c[2],sc:o.sc*c[3],f:o.f*(c[4]||1)}}return PL[id]=o}
 const FOC={13:[-360,-174,170,330],14:[300,330,340,240],15:[-390,102,280,280]};
-function go(id){const F=FOC[id],p=place(F?25:id),z1=(F?Math.min(W*.96/F[2],Math.max(120,AB-AT-30)/F[3]):N[id].u)/p.sc,X=F?p.x+p.sc*F[0]:p.x,Y=F?p.y+p.sc*F[1]:p.y;
+function go(id){const F=FOC[id],p=place(F?(F[4]||25):id),z1=(F?Math.min(W*.96/F[2],Math.max(120,AB-AT-30)/F[3]):N[id].u)/p.sc,X=F?p.x+p.sc*F[0]:p.x,Y=F?p.y+p.sc*F[1]:p.y;
  tw={z0:Z,x0:camx,y0:camy,x1:X,y1:Y,z1,t:0,D:clamp(1.2+Math.abs(Math.log(z1/Z))*.4,1.2,4.5)}}
 function layout(){const tb=TBM||$('top').getBoundingClientRect().bottom,bb=$('bot').getBoundingClientRect().top,ah=Math.max(120,bb-tb-30);CY=(tb+bb)/2;AT=tb;AB=bb;
  N.forEach(n=>n.u=Math.min(W*.96/(n.fw||n.w),ah/(n.fh||n.h)));Zmin=N[11].u*.85;Zmax=Math.max(...N.map((n,i)=>n.stub?0:n.u/place(i).sc))*1.5}
@@ -578,7 +822,7 @@ function node(id,ox,oy,sc,dp,par,f,qp,ax,ex){
  const n=N[id],k=Z*sc,sx=(ox-camx)*Z+W/2,sy=(oy-camy)*Z+CY;
  if(!on(n,ox,oy,sc))return;const q=k/n.u,ai=dp?FD(n,q,qp)*inf(n,ox,oy,sc):1;if(dp&&ai<=0)return;
  let cov=0,cb=0;const cs=[];
- for(const c of n.k||[]){const X=ox+sc*c[1],Y=oy+sc*f*c[2],s2=sc*c[3],cn=N[c[0]];if(on(cn,X,Y,s2)){const qc=Z*s2/cn.u;cov=Math.max(cov,(cn.ov?clamp((qc-1.6)/1.4,0,1):FD(cn,qc,q))*inf(cn,X,Y,s2));cb=Math.max(cb,clamp((qc-1.6)/1.4,0,1));cs.push([c[0],X,Y,s2,f*(c[4]||1),c[5],c[6]])}}
+ for(const c of n.k||[]){const X=ox+sc*c[1],Y=oy+sc*f*c[2],s2=sc*c[3],cn=N[c[0]];if(on(cn,X,Y,s2)){const qc=Z*s2/cn.u;cov=Math.max(cov,(cn.ov?clamp((qc-1.6)/1.4,0,1):FD(cn,qc,q))*inf(cn,X,Y,s2));cb=Math.max(cb,clamp((qc-1.6)/1.4,0,1)*inf(cn,X,Y,s2));cs.push([c[0],X,Y,s2,f*(c[4]||1),c[5],c[6]])}}
  if(n.bf)cb=clamp((q-n.bf[0])/(n.bf[1]-n.bf[0]),0,1);
  const a=ai*(1-cov),me={id,ox,oy,sc,up:par},ab=ai*(1-cb);
  if(a>.25&&sx+n.w/2*k>0&&sx-n.w/2*k<W&&sy+n.h/2*k>AT&&sy-n.h/2*k<AB){VIS[id]=VIS[id]?Math.min(VIS[id],dp+1):dp+1;for(const c of cs)VCH[c[0]]=1}
@@ -587,12 +831,15 @@ function node(id,ox,oy,sc,dp,par,f,qp,ax,ex){
  const ds=Math.hypot(sx-W/2,sy-CY);
  if(a>.5&&q>.5&&(!n.ov||(Math.abs(sx-W/2)<n.w/2*k&&Math.abs(sy-CY)<n.h/2*k))&&(!best||dp>best.dp||(dp==best.dp&&ds<best.ds)))best={id,dp,ds,box:par?(par.up||par):me};
  for(const c of cs)node(c[0],c[1],c[2],c[3],dp+1,me,c[4],q,c[5],c[6])}
-function fr(n){const t=n/1000,dt=Math.min(.05,t-lt||.016);lt=t;dtG=dt;FRM++;layout();if(!Z)Z=N[11].u;
- if(tw){tw.t+=dt/tw.D;const f=tw.t>=1?1:tw.t*tw.t*(3-2*tw.t);Z=tw.z0*Math.pow(tw.z1/tw.z0,f);
+let PAUSED=false,rtm=null,vtm=0;
+const pbtn=$('pb');pbtn.onclick=()=>{PAUSED=!PAUSED;pbtn.classList.toggle('on',PAUSED);pbtn.setAttribute('aria-pressed',PAUSED);pbtn.textContent=PAUSED?'Weiter':'Pause'};
+// rd = echte Frame-Zeit (Zoom und Kamera laufen auch in der Pause), dt = Animationszeit (steht in der Pause still)
+function fr(n){const t=n/1000,rd=Math.min(.05,rtm==null?.016:(t-rtm||.016)),dt=PAUSED?0:rd;rtm=t;vtm+=dt;lt=vtm;dtG=dt;FRM++;layout();if(!Z)Z=N[11].u;
+ if(tw){tw.t+=rd/tw.D;const f=tw.t>=1?1:tw.t*tw.t*(3-2*tw.t);Z=tw.z0*Math.pow(tw.z1/tw.z0,f);
   const p=Math.abs(tw.z1/tw.z0-1)<1e-3?f:(1-tw.z0/Z)/(1-tw.z0/tw.z1);camx=tw.x0+(tw.x1-tw.x0)*p;camy=tw.y0+(tw.y1-tw.y0)*p;if(tw.t>=1)tw=null}
- else if(best&&!pt.size){const b=best.box,m=N[b.id],hw=m.w*.75*b.sc,hh=m.h*.75*b.sc,kk=1-Math.exp(-dt*5);camx+=(clamp(camx,b.ox-hw,b.ox+hw)-camx)*kk;camy+=(clamp(camy,b.oy-hh,b.oy+hh)-camy)*kk}
+ else if(best&&!pt.size){const b=best.box,m=N[b.id],hw=m.w*.75*b.sc,hh=m.h*.75*b.sc,kk=1-Math.exp(-rd*5);camx+=(clamp(camx,b.ox-hw,b.ox+hw)-camx)*kk;camy+=(clamp(camy,b.oy-hh,b.oy+hh)-camy)*kk}
  Z=clamp(Z,Zmin,Zmax);if(document.activeElement!==zs)zs.value=Math.log(Z/Zmin)/Math.log(Zmax/Zmin);
- sim(dt);
+ if(!PAUSED)sim(dt);
  x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,cv.width,cv.height);x.setTransform(DPR,0,0,DPR,0,0);
  best=null;VIS={};VCH={};BG=0;node(11,0,0,1,0,null,1,1);
  if(BG>.01){x.save();x.globalAlpha=BG;x.globalCompositeOperation='destination-over';x.fillStyle='#14414d';
